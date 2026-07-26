@@ -2,14 +2,12 @@
 #include "core/display.h"
 #include "core/settings.h"
 #include "core/utils.h"
-#include "modules/gps/gps_info.h"
 #include "modules/gps/gps_tracker.h"
 #include "modules/gps/wardriving.h"
 #include <math.h>
 
 void GpsMenu::optionsMenu() {
     options = {
-        {"GPS Info",    [=]() { GPSInfo(); }          },
         {"Wardriving",  [this]() { wardrivingMenu(); }},
 #if !defined(LITE_VERSION)
         {"GPS Tracker", [=]() { GPSTracker(); }       },

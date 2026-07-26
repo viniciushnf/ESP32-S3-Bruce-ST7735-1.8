@@ -112,19 +112,6 @@ void updateTimeStr(struct tm timeInfo) {
 void showDeviceInfo() {
     ScrollableTextArea area = ScrollableTextArea("DEVICE INFO");
 
-    area.addLine("Bruce Firmware:");
-    area.addLine("- https://bruce.computer/");
-    area.addLine("");
-    area.addLine("Modified by ViniciusHNF:");
-    area.addLine("- https://github.com/viniciushnf/ESP32-S3-Bruce-ST7735-1.8");
-    area.addLine("");
-    area.addLine(
-        "The Bruce Firmware has been modified to be compatible with the ESP32-S3 and the 1.8-inch ST7735 "
-        "display."
-    );
-
-    area.addLine("");
-
     area.addLine("Bruce Version: " + String(BRUCE_VERSION));
     area.addLine("EEPROM size: " + String(EEPROMSIZE));
     area.addLine("");
@@ -154,11 +141,6 @@ void showDeviceInfo() {
     area.addLine("SD Card total: " + formatBytes(SD.totalBytes()));
     area.addLine("SD Card used: " + formatBytes(SD.usedBytes()));
     area.addLine("SD Card free: " + formatBytes(SD.totalBytes() - SD.usedBytes()));
-    area.addLine("");
-
-    area.addLine("Flash size: " + String(ESP.getFlashChipSize() / 1024 / 1024) + " MB");
-    area.addLine("Flash chip size: " + String(ESP.getFlashChipSize()));
-    area.addLine("Flash chip mode: " + String(ESP.getFlashChipMode()));
     area.addLine("");
 
 #ifdef HAS_SCREEN
@@ -294,7 +276,7 @@ String formatTimeDecimal(uint32_t totalMillis) {
     float seconds = (totalMillis % 60000) / 1000.0;
 
     char buffer[16];
-    sprintf(buffer, "%02d:%06.3f", minutes, seconds);
+    snprintf(buffer, sizeof(buffer), "%02d:%06.3f", minutes, seconds);
     return String(buffer);
 }
 

@@ -1,20 +1,33 @@
 //   Developed by ViniciusHNF
 //   GitHub Repository: https://github.com/viniciushnf/ESP32-S3-Bruce-ST7735-1.8
+//   Modified for Pro Joystick Control & Stable Sleep Mode
+//   + Fix: reset EscPress/DownPress in Main Menu context
+//   + Fix: persist joystick calibration (centerX/centerY) in NVS
 
 #include "../src/modules/others/battery_information.h"
 #include "core/powerSave.h"
 #include "core/utils.h"
 #include <Arduino.h>
+#include <Preferences.h>
 
 // ======================================================
 //          SETTINGS
 // ======================================================
-const int center = 2048;                    // Center of the joystick (ADC 12 bits = 0-4095)
+static int centerX = 2048;
+static int centerY = 2048;
 const int deadzone = 400;                   // Dead zone
 const unsigned long readDelay = 20;         // Time between readings
-const unsigned long firstRepeatDelay = 400; // initial joystick wait
-const unsigned long repeatDelay = 200;      // Continuous repetition of the joystick
+const unsigned long firstRepeatDelay = 400; // Delay for the first repeated press
+const unsigned long repeatDelay = 180;      // Delay between repeated presses
 const unsigned long debounceDelay = 50;     // Debounce button
+
+// ======================================================
+//          NVS (calibration storage)
+// ======================================================
+static Preferences joyPrefs;
+constexpr const char *NVS_NAMESPACE = "joycal";
+constexpr const char *NVS_KEY_X = "centerX";
+constexpr const char *NVS_KEY_Y = "centerY";
 
 // ======================================================
 //          PINS
@@ -58,7 +71,32 @@ bool stableButtonState = HIGH;
 unsigned long lastDebounceTime = 0;
 
 // ======================================================
-// SETUP GPIO
+// CALIBRATION HELPERS
+// ======================================================
+void performCalibration() {
+    long sumX = 0, sumY = 0;
+    for (int i = 0; i < 20; i++) {
+        sumX += analogRead(JOY_X);
+        sumY += analogRead(JOY_Y);
+        delay(10);
+    }
+    centerX = sumX / 20;
+    centerY = sumY / 20;
+
+    // Save the freshly measured center to NVS so we don't have to
+    // recalibrate on every boot.
+    joyPrefs.begin(NVS_NAMESPACE, false); // read/write mode
+    joyPrefs.putInt(NVS_KEY_X, centerX);
+    joyPrefs.putInt(NVS_KEY_Y, centerY);
+    joyPrefs.end();
+}
+
+// Call this from the menu (e.g. a "Recalibrate Joystick" option) any time
+// the stick appears to drift.
+void recalibrateJoystick() { performCalibration(); }
+
+// ======================================================
+// SETUP GPIO & AUTO-CALIBRATE (NVS-aware)
 // ======================================================
 void _setup_gpio() {
     pinMode(SEL_BTN, INPUT_PULLUP); // button
@@ -66,28 +104,33 @@ void _setup_gpio() {
     pinMode(JOY_Y, INPUT);          // Analog Y
 
     analogReadResolution(12);
+    analogSetPinAttenuation(JOY_X, ADC_11db);
+    analogSetPinAttenuation(JOY_Y, ADC_11db);
 
-    analogSetAttenuation(ADC_11db); // Improves ADC stability.
-
-    pinMode(TFT_BL, OUTPUT);    // Backlight OUTPUT
-    digitalWrite(TFT_BL, HIGH); // Backlight HIGHT
+    pinMode(TFT_BL, OUTPUT);
+    digitalWrite(TFT_BL, HIGH);
 
     bruceConfig.colorInverted = 0;
     bruceConfigPins.rotation = 1;
+
+    // --- Load calibration from NVS if we have one, otherwise measure it ---
+    joyPrefs.begin(NVS_NAMESPACE, true); // read-only mode
+    bool hasSavedCal = joyPrefs.isKey(NVS_KEY_X) && joyPrefs.isKey(NVS_KEY_Y);
+    if (hasSavedCal) {
+        centerX = joyPrefs.getInt(NVS_KEY_X, 2048);
+        centerY = joyPrefs.getInt(NVS_KEY_Y, 2048);
+    }
+    joyPrefs.end();
+
+    if (!hasSavedCal) { performCalibration(); }
 }
 
-void _post_setup_gpio() {
-    // nothing
-}
+void _post_setup_gpio() {}
 
 // ======================================================
-//          BATTERY
+//          BATTERY & SCREEN
 // ======================================================
 int getBattery() { return Battery_information::getBatteryPercentage(); }
-
-// ======================================================
-//          SCREEN BRIGHTNESS
-// ======================================================
 void _setBrightness(uint8_t brightval) { analogWrite(TFT_BL, brightval); }
 
 // ======================================================
@@ -106,11 +149,10 @@ JoyDirection readJoystickDirection() {
     int x = smoothAnalogRead(JOY_X);
     int y = smoothAnalogRead(JOY_Y);
 
-    if (x < center - deadzone) { return JOY_RIGHT; } // X-axis
-    if (x > center + deadzone) { return JOY_LEFT; }  // X-axis
-
-    if (y < center - deadzone) { return JOY_DOWN; } // Y-axis
-    if (y > center + deadzone) { return JOY_UP; }   // Y-axis
+    if (x < centerX - deadzone) { return JOY_RIGHT; }
+    if (x > centerX + deadzone) { return JOY_LEFT; }
+    if (y < centerY - deadzone) { return JOY_UP; }
+    if (y > centerY + deadzone) { return JOY_DOWN; }
     return JOY_NONE;
 }
 
@@ -127,91 +169,92 @@ void triggerDirectionEvent(JoyDirection dir) {
     }
 }
 
+// Fix #2: explicitly reset EscPress/DownPress in the Main Menu branch so
+// stale true values from a previous submenu context can't leak through
+// and trigger an unintended back/down action.
 void joystickMap() {
     if (menuOptionLabel == "Main Menu") {
-        // EscPress = downPress_flag; // Down
-        PrevPress = leftPress_flag;  // Left
-        NextPress = rightPress_flag; // Right
-
-        // if (upPress_flag) {
-        //     OpenQuickAccess = true;
-        // } else {
-        //     OpenQuickAccess = false;
-        // }
+        PrevPress = leftPress_flag;
+        NextPress = rightPress_flag;
+        EscPress = false;
+        DownPress = false;
     } else {
-        PrevPress = upPress_flag;    // Up
-        NextPress = downPress_flag;  // Down
-        EscPress = leftPress_flag;   // Left
-        DownPress = rightPress_flag; // Right
-        OpenQuickAccess = false;
+        PrevPress = upPress_flag;
+        NextPress = downPress_flag;
+        EscPress = leftPress_flag;
+        DownPress = rightPress_flag;
     }
-
-    // Serial.print("menuOptionType: '");
-    // Serial.print(menuOptionType); // Returns the menu index. Ex: Main Menu is 0, WiFi is 1, WiFi Atks is 2.
-    // Serial.print("' - menuOptionLabel: '");
-    // Serial.print(menuOptionLabel); // Returns the menu type. Ex: Main Menu, WiFi, BLE.
-    // Serial.println("'");
 }
 
 // ======================================================
-//          INPUT HANDLER
+//          INPUT HANDLER (FIXED & OPTIMIZED)
 // ======================================================
 void InputHandler(void) {
     unsigned long now = millis();
-    if (now - lastReadTime < readDelay) { return; } // Limits reading rate
-    lastReadTime = now;
 
-    // ==================================================
-    // JOYSTICK
-    // ==================================================
-    JoyDirection newDirection = readJoystickDirection();
-    if (newDirection != currentDirection) {
-        currentDirection = newDirection;
-        lastMoveTime = now; // Reset timers
-        firstRepeat = true;
-        if (newDirection != JOY_NONE) { triggerDirectionEvent(newDirection); }
-    }
-
-    else if (newDirection != JOY_NONE) {
-        unsigned long delayTime = firstRepeat ? firstRepeatDelay : repeatDelay;
-        if (now - lastMoveTime >= delayTime) {
-            triggerDirectionEvent(newDirection);
-            lastMoveTime = now;
-            firstRepeat = false;
-        }
-    }
-
-    // ==================================================
-    //          Select button with debounce.
-    // ==================================================
+    // 1. Debounce the select button (SEL_BTN), which is used to wake the device from sleep or trigger an
+    // event when awake.
     bool reading = digitalRead(SEL_BTN);
     if (reading != lastButtonReading) { lastDebounceTime = now; }
+
     if ((now - lastDebounceTime) > debounceDelay) {
         if (reading != stableButtonState) {
             stableButtonState = reading;
-            if (stableButtonState == LOW) { slPress_flag = true; }
+            if (stableButtonState == LOW) {
+                if (isSleeping) {
+                    // if the firmware in the sleep mode the sw (select button) will wake up the device
+                    sleepModeOff();
+                    previousMillis = now;
+                    delay(200);
+                } else {
+                    // if it already awake the sw (select button) will trigger the event
+                    slPress_flag = true;
+                }
+            }
         }
     }
     lastButtonReading = reading;
+
+    // 2. this code make the joystick not working when the device is in sleep mode
+    if (isSleeping) return;
+
+    // 3. it is a filter to avoid reading the joystick too fast, which can cause instability in the readings
+    if (now - lastReadTime < readDelay) { return; }
+    lastReadTime = now;
+
+    JoyDirection newDirection = readJoystickDirection();
+
+    if (newDirection != currentDirection) {
+        currentDirection = newDirection;
+        lastMoveTime = now;
+        firstRepeat = true;
+
+        if (newDirection != JOY_NONE) {
+            triggerDirectionEvent(newDirection);
+            previousMillis =
+                now; // update the previousMillis to the current time when a new direction is detected
+        }
+    } else if (newDirection != JOY_NONE) {
+        // If the joystick is held in a direction, we want to trigger repeated events after the initial delay.
+        unsigned long currentDelay = firstRepeat ? firstRepeatDelay : repeatDelay;
+
+        if (now - lastMoveTime >= currentDelay) {
+            lastMoveTime = now;
+            firstRepeat = false;
+            triggerDirectionEvent(newDirection);
+            previousMillis = now;
+        }
+    }
 
     // ==================================================
     //          EVENT SUBMISSION
     // ==================================================
     if (upPress_flag || downPress_flag || leftPress_flag || rightPress_flag || slPress_flag) {
-
         AnyKeyPress = true;
-
-        // PrevPress = upPress_flag;    // Up default
-        // NextPress = downPress_flag;  // Down default
-        // EscPress = leftPress_flag;   // Left default
-        // DownPress = rightPress_flag; // Right default
-        // SelPress = slPress_flag;     // Select default
-
         joystickMap();
+        SelPress = slPress_flag;
 
-        SelPress = slPress_flag; // Select
-
-        // Clear flags
+        // Reset the flags after processing the events to avoid repeated triggers
         upPress_flag = false;
         downPress_flag = false;
         leftPress_flag = false;

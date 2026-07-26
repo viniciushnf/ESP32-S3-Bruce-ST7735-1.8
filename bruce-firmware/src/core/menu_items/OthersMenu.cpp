@@ -1,11 +1,9 @@
 #include "OthersMenu.h"
 
 #include "core/display.h"
-#include "core/quickAccess.h"
 #include "core/utils.h"
 #include "modules/badusb_ble/ducky_typer.h"
 #include "modules/bjs_interpreter/interpreter.h"
-#include "modules/others/battery_information.h"
 #include "modules/others/clicker.h"
 #include "modules/others/ibutton.h"
 #include "modules/others/mic.h"
@@ -16,24 +14,22 @@
 
 void OthersMenu::optionsMenu() {
     options = {
-        {"Quick Access", [=]() { quickAccess(); }              },
-        {"Battery Info", [=]() { Battery_information::loop(); }},
-        {"QRCodes",      qrcode_menu                           },
-        {"Megalodon",    shark_setup                           },
+        {"QRCodes",      qrcode_menu                  },
+        {"Megalodon",    shark_setup                  },
 
 #if defined(MIC_SPM1423) || defined(MIC_INMP441)
-        {"Microphone",   [this]() { micMenu(); }               }, //@deveclipse
+        {"Microphone",   [this]() { micMenu(); }      }, //@deveclipse
 #endif
 
 // New consolidated BadUSB & HID submenu
 #if !defined(LITE_VERSION)
 #if defined(USB_as_HID)
-        {"BadUSB & HID", [this]() { badUsbHidMenu(); }         },
+        {"BadUSB & HID", [this]() { badUsbHidMenu(); }},
 #endif
 #endif
 
 #ifndef LITE_VERSION
-        {"iButton",      setup_ibutton                         },
+        {"iButton",      setup_ibutton                },
 #endif
 
         // Timer removed - moved to another "Clock"

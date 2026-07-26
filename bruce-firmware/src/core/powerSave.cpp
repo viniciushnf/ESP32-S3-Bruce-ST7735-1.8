@@ -26,6 +26,7 @@ void checkPowerSaveTime() {
     } else if (elapsed >= (dimmerSetMs + SCREEN_OFF_DELAY) && !isScreenOff && !isSleeping) {
         isScreenOff = true;
         fadeOutScreen(startDimmerBright);
+        sleepModeOn();
     }
 }
 
@@ -48,7 +49,9 @@ void sleepModeOn() {
 }
 
 void sleepModeOff() {
-    isSleeping = false;
+    panelSleep(false);
+    delay(120);
+    setBrightness(bruceConfig.bright, true);
     setCpuFrequencyMhz(CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ);
 
     panelSleep(false); // wake the screen back up
