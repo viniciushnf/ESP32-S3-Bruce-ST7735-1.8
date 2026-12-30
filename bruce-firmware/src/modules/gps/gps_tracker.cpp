@@ -40,6 +40,7 @@ void GPSTracker::setup() {
 
 bool GPSTracker::begin_gps() {
     releasePins();
+    pinMode(bruceConfigPins.gps_bus.rx, INPUT);
     GPSserial.begin(
         bruceConfigPins.gpsBaudrate, SERIAL_8N1, bruceConfigPins.gps_bus.rx, bruceConfigPins.gps_bus.tx
     );
@@ -81,17 +82,12 @@ void GPSTracker::loop() {
             while (GPSserial.available() > 0) gps.encode(GPSserial.read());
 
             if (gps.location.isUpdated()) {
-                dump_gps_data(); // VHNF-alt
-
-                // padprintln("GPS location updated"); // VHNF-alt
-
+                padprintln("GPS location updated");
                 set_position();
                 add_coord();
             } else {
-                // padprintln("GPS location not updated");    // VHNF-original
+                padprintln("GPS location not updated");
                 dump_gps_data();
-                padprintln("", 1);
-                padprintln("Location not updated", 1); // VHNF-alt
 
                 if (filename == "" && gps.date.year() >= CURRENT_YEAR && gps.date.year() < CURRENT_YEAR + 5)
                     create_filename();
@@ -125,15 +121,12 @@ void GPSTracker::set_position() {
 
 void GPSTracker::display_banner() {
     drawMainBorderWithTitle("GPS Tracker");
-    // padprintln("");// VHNF-original
-    padprintln("", 1); // VHNF-alt
-
-    tft.setCursor(0, BORDER_PAD_Y + 20); // VHNF-alt
+    padprintln("");
 
     if (gpsCoordCount > 0) {
-        padprintln("File: " + filename.substring(0, filename.length() - 4), 1);
-        padprintln("GPS Coordinates: " + String(gpsCoordCount), 1);
-        padprintf(1, "Distance: %.2fkm\n", distance / 1000);
+        padprintln("File: " + filename.substring(0, filename.length() - 4), 2);
+        padprintln("GPS Coordinates: " + String(gpsCoordCount), 2);
+        padprintf(2, "Distance: %.2fkm\n", distance / 1000);
     }
 
     padprintln("");
@@ -141,54 +134,29 @@ void GPSTracker::display_banner() {
 
 void GPSTracker::dump_gps_data() {
     if (!date_time_updated && (!gps.date.isUpdated() || !gps.time.isUpdated())) {
-        // padprintln("Waiting for valid GPS data");// VHNF-original
-        padprintln("Waiting for valid GPS data", 1); // VHNF-alt
+        padprintln("Waiting for valid GPS data");
         return;
     }
     date_time_updated = true;
-
-    // padprintf(2, "Date: %02d-%02d-%02d\n", gps.date.year(), gps.date.month(), gps.date.day());//
-    // VHNF-original padprintf(2, "Time: %02d:%02d:%02d\n", gps.time.hour(), gps.time.minute(),
-    // gps.time.second());// VHNF-original padprintf(2, "Sat:  %d\n", gps.satellites.value());// VHNF-original
-    // padprintf(2, "HDOP: %.2f\n", gps.hdop.hdop());// VHNF-original
-
-    padprintf(
-        1,
-        "%02d-%02d-%02d    %02d:%02d:%02d\n",
-        gps.date.year(),
-        gps.date.month(),
-        gps.date.day(),
-        gps.time.hour(),
-        gps.time.minute(),
-        gps.time.second()
-    );                                                                                 // VHNF-alt
-    padprintf(1, "Sat:  %d    HDOP: %.2f\n", gps.satellites.value(), gps.hdop.hdop()); // VHNF-alt
+    padprintf(2, "Date: %02d-%02d-%02d\n", gps.date.year(), gps.date.month(), gps.date.day());
+    padprintf(2, "Time: %02d:%02d:%02d\n", gps.time.hour(), gps.time.minute(), gps.time.second());
+    padprintf(2, "Sat:  %d\n", gps.satellites.value());
+    padprintf(2, "HDOP: %.2f\n", gps.hdop.hdop());
 }
 
 void GPSTracker::create_filename() {
     char timestamp[20];
-    // sprintf(
-    //     timestamp,
-    //     "%02d%02d%02d_%02d%02d%02d",
-    //     gps.date.year() % 100,
-    //     gps.date.month() % 100,
-    //     gps.date.day() % 100,
-    //     gps.time.hour() % 100,
-    //     gps.time.minute() % 100,
-    //     gps.time.second() % 100
-    // ); // VHNF-original
-    // filename = String(timestamp) + "_gps_tracker.gpx"; // VHNF-original
-
     sprintf(
         timestamp,
-        "%02d%02d%02d%02d%02d",
+        "%02d%02d%02d_%02d%02d%02d",
         gps.date.year() % 100,
         gps.date.month() % 100,
         gps.date.day() % 100,
         gps.time.hour() % 100,
-        gps.time.minute() % 100
-    );                                            // VHNF-alt
-    filename = String(timestamp) + "_gps_tk.gpx"; // VHNF-alt
+        gps.time.minute() % 100,
+        gps.time.second() % 100
+    );
+    filename = String(timestamp) + "_gps_tracker.gpx";
 }
 
 void GPSTracker::add_initial_file_data(File file) {
@@ -266,11 +234,7 @@ void GPSTracker::add_coord() {
 
     file.close();
 
-    // padprintf(2, "Coord: %.6f, %.6f\n", gps.location.lat(), gps.location.lng());// VHNF-original
-
-    padprintln("");                                  // VHNF-alt
-    padprintf(1, "Lat: %.6f\n", gps.location.lat()); // VHNF-alt
-    padprintf(1, "Lgn: %.6f\n", gps.location.lng()); // VHNF-alt
+    padprintf(2, "Coord: %.6f, %.6f\n", gps.location.lat(), gps.location.lng());
 }
 
 void GPSTracker::releasePins() {

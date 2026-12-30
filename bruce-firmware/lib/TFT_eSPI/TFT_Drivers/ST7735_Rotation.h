@@ -1,7 +1,7 @@
 
 // This is the command sequence that rotates the ST7735 driver coordinate frame
 
-rotation = m % 4; // Limit the range of values to 0-3
+rotation = m % 4;  // Limit the range of values to 0-3
 
 writecommand(TFT_MADCTL);
 switch (rotation) {
@@ -14,10 +14,8 @@ switch (rotation) {
             rowstart = 1;
         } else if (tabcolor == INITR_GREENTAB3) {
             writedata(TFT_MAD_MX | TFT_MAD_MY | TFT_MAD_BGR);
-            // colstart = 2; // VHNF-original
-            // rowstart = 3; // VHNF-original
-            colstart = 0; // VHNF-alt
-            rowstart = 0; // VHNF-alt
+            colstart = 2;
+            rowstart = 3;
         } else if (tabcolor == INITR_GREENTAB128) {
             writedata(TFT_MAD_MX | TFT_MAD_MY | TFT_MAD_MH | TFT_MAD_BGR);
             colstart = 0;
@@ -35,7 +33,7 @@ switch (rotation) {
         } else {
             writedata(TFT_MAD_MX | TFT_MAD_MY | TFT_MAD_BGR);
         }
-        _width = _init_width;
+        _width  = _init_width;
         _height = _init_height;
         break;
     case 1:
@@ -47,10 +45,8 @@ switch (rotation) {
             rowstart = 2;
         } else if (tabcolor == INITR_GREENTAB3) {
             writedata(TFT_MAD_MY | TFT_MAD_MV | TFT_MAD_BGR);
-            // colstart = 2; // VHNF-original
-            // rowstart = 3; // VHNF-original
-            colstart = 0; // VHNF-alt
-            rowstart = 0; // VHNF-alt
+            colstart = 3;
+            rowstart = 2;
         } else if (tabcolor == INITR_GREENTAB128) {
             writedata(TFT_MAD_MV | TFT_MAD_MY | TFT_MAD_BGR);
             colstart = 32;
@@ -68,7 +64,7 @@ switch (rotation) {
         } else {
             writedata(TFT_MAD_MY | TFT_MAD_MV | TFT_MAD_BGR);
         }
-        _width = _init_height;
+        _width  = _init_height;
         _height = _init_width;
         break;
     case 2:
@@ -80,10 +76,8 @@ switch (rotation) {
             rowstart = 1;
         } else if (tabcolor == INITR_GREENTAB3) {
             writedata(TFT_MAD_BGR);
-            // colstart = 2; // VHNF-original
-            // rowstart = 3; // VHNF-original
-            colstart = 0; // VHNF-alt
-            rowstart = 0; // VHNF-alt
+            colstart = 2;
+            rowstart = 1;
         } else if (tabcolor == INITR_GREENTAB128) {
             writedata(TFT_MAD_BGR);
             colstart = 0;
@@ -101,7 +95,7 @@ switch (rotation) {
         } else {
             writedata(TFT_MAD_BGR);
         }
-        _width = _init_width;
+        _width  = _init_width;
         _height = _init_height;
         break;
     case 3:
@@ -113,10 +107,8 @@ switch (rotation) {
             rowstart = 2;
         } else if (tabcolor == INITR_GREENTAB3) {
             writedata(TFT_MAD_MX | TFT_MAD_MV | TFT_MAD_BGR);
-            // colstart = 2; // VHNF-original
-            // rowstart = 3; // VHNF-original
-            colstart = 0; // VHNF-alt
-            rowstart = 0; // VHNF-alt
+            colstart = 1;
+            rowstart = 2;
         } else if (tabcolor == INITR_GREENTAB128) {
             writedata(TFT_MAD_MX | TFT_MAD_MV | TFT_MAD_BGR);
             colstart = 0;
@@ -134,7 +126,7 @@ switch (rotation) {
         } else {
             writedata(TFT_MAD_MX | TFT_MAD_MV | TFT_MAD_BGR);
         }
-        _width = _init_height;
+        _width  = _init_height;
         _height = _init_width;
         break;
 

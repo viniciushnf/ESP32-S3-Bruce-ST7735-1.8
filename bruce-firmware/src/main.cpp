@@ -47,7 +47,6 @@ volatile bool LongPress = false;
 volatile bool SerialCmdPress = false;
 volatile int forceMenuOption = -1;
 volatile uint8_t menuOptionType = 0;
-volatile bool OpenQuickAccess = false;
 String menuOptionLabel = "";
 #ifdef HAS_ENCODER_LED
 volatile int EncoderLedChange = 0;
@@ -88,7 +87,7 @@ void __attribute__((weak)) taskInputHandler(void *parameter) {
     }
 }
 // Public Globals Variables
-unsigned long previousMillis = millis();
+unsigned long previousMillis = 0;
 int prog_handler; // 0 - Flash, 1 - LittleFS, 3 - Download
 String cachedPassword = "";
 int8_t interpreter_state = -1;
@@ -177,7 +176,9 @@ void _setup_gpio() {}
 
 /*********************************************************************
  **  Function: _post_setup_gpio()
- **  Sets up a weak (empty) ***********************st_setup_gpio() __attribute__((weak));
+ **  Sets up a weak (empty) function to be replaced by /ports/* /interface.h
+ *********************************************************************/
+void _post_setup_gpio() __attribute__((weak));
 void _post_setup_gpio() {}
 
 /*********************************************************************
@@ -465,6 +466,9 @@ void setup() {
 
     // Some GPIO Settings (such as CYD's brightness control must be set after tft and sdcard)
     _post_setup_gpio();
+    // Some board interfaces initialize or reset the backlight in post-setup,
+    // so re-apply the stored brightness after that stage completes.
+    setBrightness(bruceConfig.bright, false);
     // end of post gpio begin
 
     // #ifndef USE_TFT_eSPI_TOUCH

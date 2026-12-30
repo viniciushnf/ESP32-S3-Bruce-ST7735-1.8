@@ -2,6 +2,7 @@
 #include "display.h" // using displayRedStripe as error msg
 #include "modules/badusb_ble/ducky_typer.h"
 #include "modules/bjs_interpreter/interpreter.h"
+#include "modules/gps/wdgwars.h"
 #include "modules/gps/wigle.h"
 #include "modules/ir/TV-B-Gone.h"
 #include "modules/ir/custom_ir.h"
@@ -164,6 +165,7 @@ bool deleteFromSd(FS fs, String path) {
 ***************************************************************************************/
 bool renameFile(FS fs, String path, String filename) {
     String newName = keyboard(filename, 76, "Type the new Name:");
+    if (newName == "\x1B") return false;
     // Rename the file of folder
     if (fs.rename(path, path.substring(0, path.lastIndexOf('/')) + "/" + newName)) {
         // Serial.println("Renamed from " + filename + " to " + newName);
@@ -331,6 +333,7 @@ bool pasteFile(FS fs, String path) {
 ***************************************************************************************/
 bool createFolder(FS fs, String path) {
     String foldername = keyboard("", 76, "Folder Name: ");
+    if (foldername == "\x1B") return false;
     if (!fs.mkdir(path + "/" + foldername)) {
         displayRedStripe("Couldn't create folder");
         return false;
@@ -352,6 +355,21 @@ String readLineFromFile(File myFile) {
         line += character;
     }
     return line;
+}
+
+/***************************************************************************************
+** Function name: folderExists
+** Description:   check if a folder exists
+***************************************************************************************/
+bool folderExists(FS fs, String path) {
+    if (path == "" || path == "/") return true;
+
+    File dir = fs.open(path);
+    if (!dir) return false;
+
+    bool isDir = dir.isDirectory();
+    dir.close();
+    return isDir;
 }
 
 /***************************************************************************************
@@ -774,6 +792,16 @@ String loopSD(FS &fs, bool filePicker, String allowed_ext, String rootPath) {
                                                              Wigle wigle;
                                                              wigle.upload_all(&fs, Folder);
                                                          }});
+                        options.insert(options.begin(), {"WDG Upload", [&]() {
+                                                             delay(200);
+                                                             WDGoWars wdg;
+                                                             wdg.upload(&fs, filepath);
+                                                         }});
+                        options.insert(options.begin(), {"WDG Up All", [&]() {
+                                                             delay(200);
+                                                             WDGoWars wdg;
+                                                             wdg.upload_all(&fs, Folder);
+                                                         }});
                     }
 #if !defined(LITE_VERSION) && !defined(DISABLE_INTERPRETER)
                     if (filepath.endsWith(".bjs") || filepath.endsWith(".js")) {
@@ -896,39 +924,11 @@ void viewFile(FS fs, String filepath) {
     File file = fs.open(filepath, FILE_READ);
     if (!file) return;
 
-    // ScrollableTextArea area = ScrollableTextArea("VIEW FILE");// VHNF-original
-    // area.fromFile(file);// VHNF-original
-    // file.close();// VHNF-original
-    // area.show();// VHNF-original
-
-    // The original function goes this far.
-
-    // To restore the original function, uncomment the lines above and delete the lines below until the end of
-    // the function.
-
-    // From here to the end of the function, the modifications are made. // VHNF-alt
-    // The code below is responsible for adding the filename to the title.
-
-    String fullFilename = filepath;
-    int lastSlash = fullFilename.lastIndexOf('/');
-    String filename = fullFilename.substring(lastSlash + 1);
-    int lastDot = filename.lastIndexOf('.');
-    String name = filename.substring(0, lastDot);
-    String ext = filename.substring(lastDot);
-    int maxWidth = tftWidth - 6;
-    String prefix = "FILE: ";
-    String finalName = name + ext;
-    if (tft.textWidth(prefix + finalName) > maxWidth) {
-        while (name.length() > 1) {
-            name.remove(name.length() - 1);
-            finalName = name + "~" + ext;
-            if (tft.textWidth(prefix + finalName) <= maxWidth) { break; }
-        }
-    }
-    finalName = prefix + finalName;
-    ScrollableTextArea area = ScrollableTextArea(finalName); // VHNF-alt
+    ScrollableTextArea area = ScrollableTextArea("VIEW FILE");
     area.fromFile(file);
+
     file.close();
+
     area.show();
 }
 

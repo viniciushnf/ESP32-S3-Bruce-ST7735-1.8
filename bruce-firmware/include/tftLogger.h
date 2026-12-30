@@ -56,8 +56,8 @@ private:
     char (*images)[MAX_LOG_IMG_PATH] = nullptr;
     uint8_t logWriteIndex = 0;
     uint8_t logCount = 0;
-    bool isSleeping = false;
     bool logging = false;
+    bool isSleeping = false;
     bool _logging = false;
     void clearLog();
     bool async_serial = false;
